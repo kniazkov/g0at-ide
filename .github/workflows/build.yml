@@ -1,0 +1,84 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev clang-format-18 doxygen \
+            xvfb xauth openbox wmctrl dbus-daemon
+      - name: Check style and documentation
+        run: |
+          clang-format-18 --dry-run --Werror src/main.c src/ui/*.c src/ui/*.h
+          doxygen docs/Doxyfile
+      - name: Build
+        run: ./scripts/build.sh
+      - name: Open and close the main window
+        env:
+          GDK_BACKEND: x11
+          GSK_RENDERER: cairo
+          GTK_A11Y: none
+        run: |
+          timeout 30s xvfb-run -a dbus-run-session -- bash -eu <<'CHECK'
+          openbox --sm-disable &
+          until wmctrl -m >/dev/null 2>&1; do sleep 0.1; done
+          ./target/goat-ide &
+          pid=$!
+          until wmctrl -l | grep -q ' Goat IDE$'; do
+            kill -0 "$pid"
+            sleep 0.1
+          done
+          wmctrl -F -c 'Goat IDE'
+          wait "$pid"
+          CHECK
+
+  windows:
+    name: Windows (UCRT64)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-make
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+      - name: Build
+        shell: cmd
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          set "PATH=%MSYS2_ROOT%\ucrt64\bin;%PATH%"
+          call scripts\build_mingw.cmd || exit /b 1
+          if not exist target\goat-ide.exe exit /b 1
+
+  macos:
+    name: macOS
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install dependencies
+        run: brew install gtk4 pkgconf
+      - name: Build
+        run: ./scripts/build.sh
