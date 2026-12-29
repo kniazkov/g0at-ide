@@ -57,4 +57,5 @@ cmake --fresh -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
 The script replaces the generated `target\` directory and creates
 `build\goat-ide-windows-x86_64.zip` with the same contents.
 
+[Main window specification (Russian)](docs/main-window.md) ·
 [Project decisions (Russian)](docs/decisions.md) · [MIT license](LICENSE.txt)
