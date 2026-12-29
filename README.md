@@ -12,6 +12,7 @@ Run the commands below from the repository root.
 
 Install the dependencies with `sudo apt install build-essential cmake pkg-config libgtk-4-dev`
 on Ubuntu 24.04 or `brew install cmake pkgconf gtk4` on macOS with Xcode Command Line Tools.
+On Intel Macs, CI uses `gtk4`, `pkg-config` and `zlib` from conda-forge.
 
 ```sh
 ./scripts/build.sh
