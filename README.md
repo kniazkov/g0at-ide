@@ -57,5 +57,22 @@ cmake --fresh -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
 The script replaces the generated `target\` directory and creates
 `build\goat-ide-windows-x86_64.zip` with the same contents.
 
+## Test the window model
+
+After a regular build, run `ctest -C Debug --output-on-failure` from `build/`.
+To build and test just the C11 model without GTK or a display, run these
+commands from the repository root.
+
+```sh
+cmake -S . -B build/model -DGOAT_IDE_BUILD_UI=OFF -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/model --config Debug
+cd build/model
+ctest -C Debug --output-on-failure
+```
+
+The `model.window_state` test starts one window in running mode and destroys
+it. The other window stays ready with no project. The test also checks mode
+transitions and creation of a fresh window state.
+
 [Main window specification (Russian)](docs/main-window.md) ·
 [Project decisions (Russian)](docs/decisions.md) · [MIT license](LICENSE.txt)

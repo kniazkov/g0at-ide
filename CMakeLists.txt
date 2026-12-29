@@ -4,6 +4,33 @@
 cmake_minimum_required(VERSION 3.16)
 project(goat-ide LANGUAGES C)
 
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+if(MSVC)
+    add_compile_options(/W4)
+elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+add_library(goat-ide-model STATIC
+    src/model/window_state.c
+    src/model/window_state.h
+)
+target_include_directories(goat-ide-model PUBLIC src)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(window_state_test test/src/window_state.c)
+    target_link_libraries(window_state_test PRIVATE goat-ide-model)
+    add_test(NAME model.window_state COMMAND window_state_test)
+endif()
+
+option(GOAT_IDE_BUILD_UI "Build the GTK application" ON)
+if(NOT GOAT_IDE_BUILD_UI)
+    return()
+endif()
+
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4 gio-2.0>=2.74)
 
@@ -12,18 +39,10 @@ add_executable(goat-ide WIN32
     src/ui/main_window.c
     src/ui/main_window.h
 )
-set_target_properties(goat-ide PROPERTIES
-    C_STANDARD 11
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-)
-target_link_libraries(goat-ide PRIVATE PkgConfig::GTK4)
+target_link_libraries(goat-ide PRIVATE goat-ide-model PkgConfig::GTK4)
 
 if(MSVC)
-    target_compile_options(goat-ide PRIVATE /W4)
     target_link_options(goat-ide PRIVATE /ENTRY:mainCRTStartup)
-elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(goat-ide PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 install(TARGETS goat-ide RUNTIME DESTINATION .)
