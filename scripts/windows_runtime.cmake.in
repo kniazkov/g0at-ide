@@ -1,0 +1,107 @@
+# Copyright 2026 Ivan Kniazkov
+# Distributed under the MIT license. See LICENSE.txt.
+
+# Run at install time. Use the compiler's MSYS2 prefix throughout, even if a
+# second MinGW installation is on PATH.
+set(bin "@mingw_bin@")
+get_filename_component(prefix "${bin}" DIRECTORY)
+set(dest "${CMAKE_INSTALL_PREFIX}")
+set(pixbuf "lib/gdk-pixbuf-2.0/@pixbuf_abi@")
+
+# PNG and SVG icons use plugins that do not appear in the EXE's import table.
+file(GLOB loaders "${prefix}/${pixbuf}/loaders/*pixbufloader*png.dll"
+                  "${prefix}/${pixbuf}/loaders/*pixbufloader*svg.dll")
+if(NOT loaders)
+    message(FATAL_ERROR "No GdkPixbuf icon loaders found under ${prefix}/${pixbuf}")
+endif()
+file(COPY ${loaders} DESTINATION "${dest}/${pixbuf}/loaders")
+# Query the original modules with the matching MSYS2 tool. It emits paths
+# relative to its own prefix, which are also valid in the portable tree.
+execute_process(COMMAND "${bin}/gdk-pixbuf-query-loaders.exe" ${loaders}
+                OUTPUT_FILE "${dest}/${pixbuf}/loaders.cache" RESULT_VARIABLE result)
+file(STRINGS "${dest}/${pixbuf}/loaders.cache" entries REGEX "[.]dll\"$")
+if(NOT result EQUAL 0 OR NOT entries MATCHES "png[.]dll" OR NOT entries MATCHES "svg[.]dll")
+    message(FATAL_ERROR "Could not register the GdkPixbuf PNG and SVG loaders")
+endif()
+foreach(entry IN LISTS entries)
+    if(NOT entry MATCHES "^\"lib[/\\\\]")
+        message(FATAL_ERROR "Non-relocatable GdkPixbuf loader path: ${entry}")
+    endif()
+endforeach()
+
+# Resolve the complete import graph, including the plugins. Windows supplies
+# its own system libraries and API sets.
+if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+endif()
+set(CMAKE_GET_RUNTIME_DEPENDENCIES_TOOL objdump)
+set(CMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND "${bin}/objdump.exe")
+file(GET_RUNTIME_DEPENDENCIES
+    EXECUTABLES "${dest}/goat-ide.exe"
+    MODULES ${loaders}
+    DIRECTORIES "${bin}"
+    RESOLVED_DEPENDENCIES_VAR dlls
+    PRE_EXCLUDE_REGEXES "^(api|ext)-ms-"
+    POST_EXCLUDE_REGEXES [[^[A-Za-z]:[/\\][Ww][Ii][Nn][Dd][Oo][Ww][Ss][/\\].*]]
+)
+foreach(dll IN LISTS dlls)
+    get_filename_component(directory "${dll}" DIRECTORY)
+    if(NOT directory STREQUAL bin)
+        message(FATAL_ERROR "Dependency outside the selected MinGW bin directory: ${dll}")
+    endif()
+endforeach()
+file(COPY ${dlls} DESTINATION "${dest}")
+
+set(schemas "share/glib-2.0/schemas")
+file(GLOB gtk_schemas "${prefix}/${schemas}/org.gtk.gtk4.*.gschema.xml")
+file(COPY ${gtk_schemas} DESTINATION "${dest}/${schemas}")
+execute_process(COMMAND "${bin}/glib-compile-schemas.exe" --strict "${dest}/${schemas}"
+                RESULT_VARIABLE result)
+if(NOT result EQUAL 0 OR NOT EXISTS "${dest}/${schemas}/gschemas.compiled")
+    message(FATAL_ERROR "Could not compile GTK settings schemas")
+endif()
+
+set(icons "${prefix}/share/icons")
+file(COPY "${icons}/Adwaita" DESTINATION "${dest}/share/icons")
+file(COPY "${icons}/hicolor/index.theme" DESTINATION "${dest}/share/icons/hicolor")
+if(IS_DIRECTORY "${icons}/AdwaitaLegacy")
+    file(COPY "${icons}/AdwaitaLegacy" DESTINATION "${dest}/share/icons")
+endif()
+
+# Ask pacman which packages supplied the runtime files. Include their license
+# files without copying unrelated tools, data or notices from the developer PC.
+get_filename_component(msys "${prefix}" DIRECTORY)
+set(pacman "${msys}/usr/bin/pacman.exe")
+set(owned)
+foreach(path IN LISTS dlls loaders)
+    file(RELATIVE_PATH relative "${msys}" "${path}")
+    list(APPEND owned "/${relative}")
+endforeach()
+execute_process(COMMAND "${pacman}" -Qqo ${owned}
+                OUTPUT_VARIABLE packages RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Could not identify MSYS2 packages for bundled libraries")
+endif()
+string(STRIP "${packages}" packages)
+string(REPLACE "\n" ";" packages "${packages}")
+list(REMOVE_DUPLICATES packages)
+file(MAKE_DIRECTORY "${dest}/share/licenses")
+execute_process(COMMAND "${pacman}" -Q ${packages}
+                OUTPUT_FILE "${dest}/share/licenses/runtime-packages.txt" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Could not record MSYS2 runtime package versions")
+endif()
+execute_process(COMMAND "${pacman}" -Qql ${packages}
+                OUTPUT_VARIABLE files RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Could not list MSYS2 package licenses")
+endif()
+string(REGEX MATCHALL "share/licenses/[^/\n]+" notices "${files}")
+list(APPEND notices share/licenses/adwaita-icon-theme share/licenses/adwaita-icon-theme-legacy
+                    share/licenses/hicolor-icon-theme)
+list(REMOVE_DUPLICATES notices)
+foreach(notice IN LISTS notices)
+    if(IS_DIRECTORY "${prefix}/${notice}")
+        file(COPY "${prefix}/${notice}" DESTINATION "${dest}/share/licenses")
+    endif()
+endforeach()

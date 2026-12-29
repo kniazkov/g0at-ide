@@ -63,22 +63,40 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-gtk4
-      - name: Build
-        shell: cmd
+      - name: Build the portable distribution
+        shell: pwsh
         env:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: |
-          set "PATH=%MSYS2_ROOT%\ucrt64\bin;%PATH%"
-          call scripts\build_mingw.cmd || exit /b 1
-          if not exist target\goat-ide.exe exit /b 1
+          $env:Path = "$env:MSYS2_ROOT\ucrt64\bin;$env:Path"
+          pkg-config --modversion gtk4 gio-2.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --fresh -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\scripts\build_mingw.cmd
+      - name: Run the extracted ZIP without MSYS2 on PATH
+        shell: pwsh
+        run: .\scripts\check_windows_portable.ps1
+      - name: Upload the tested ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: build/goat-ide-windows-x86_64.zip
+          archive: false
+          if-no-files-found: error
 
   macos:
-    name: macOS
-    runs-on: macos-15
+    name: macOS (Intel)
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Install dependencies
-        run: brew install gtk4 pkgconf
+      - name: Install GTK for Intel macOS
+        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2
+        with:
+          environment-name: goat-ide
+          create-args: --override-channels -c conda-forge gtk4 glib pkg-config zlib expat
       - name: Build
-        run: ./scripts/build.sh
+        shell: micromamba-shell {0}
+        run: |
+          export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$CONDA_PREFIX/share/pkgconfig"
+          ./scripts/build.sh

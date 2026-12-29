@@ -5,7 +5,7 @@ setlocal
 pushd "%~dp0.." || exit /b 1
 cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug || goto failed
 cmake --build build --config Debug --parallel || goto failed
-cmake --install build --config Debug --prefix "%CD%\target" || goto failed
+cmake -P scripts\package_windows.cmake || goto failed
 popd
 exit /b 0
 
