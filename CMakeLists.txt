@@ -27,3 +27,11 @@ elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 install(TARGETS goat-ide RUNTIME DESTINATION .)
+
+if(MINGW)
+    get_filename_component(mingw_bin "${CMAKE_C_COMPILER}" DIRECTORY)
+    pkg_get_variable(pixbuf_abi gdk-pixbuf-2.0 gdk_pixbuf_binary_version)
+    configure_file(scripts/windows_runtime.cmake.in windows_runtime.cmake @ONLY)
+    install(FILES LICENSE.txt DESTINATION .)
+    install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/windows_runtime.cmake")
+endif()

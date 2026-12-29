@@ -18,20 +18,42 @@ on Ubuntu 24.04 or `brew install cmake pkgconf gtk4` on macOS with Xcode Command
 ./target/goat-ide
 ```
 
-### Windows
+### Windows (x64)
 
-Install the toolchain and GTK in an MSYS2 UCRT64 shell.
+To **run** a portable build, extract the entire ZIP and open `goat-ide.exe`.
+Keep the DLLs and the `lib` and `share` directories next to it. No MSYS2
+installation or PATH changes are needed.
+
+To **build**, install the toolchain and GTK in the **MSYS2 UCRT64** shell.
 
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,make,cmake,pkgconf,gtk4}
 ```
 
-In Command Prompt, adjust the MSYS2 path if needed.
+Then run the following in **PowerShell** from the repository root.
+Adjust the MSYS2 path if needed. The PATH change lasts for this session only.
 
-```bat
-set "PATH=C:\msys64\ucrt64\bin;%PATH%"
-scripts\build_mingw.cmd
-target\goat-ide.exe
+```powershell
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
+pkg-config --modversion gtk4 gio-2.0
+.\scripts\build_mingw.cmd
+.\target\goat-ide.exe
 ```
+
+In Command Prompt, use `set "PATH=C:\msys64\ucrt64\bin;%PATH%"` instead
+of the PowerShell assignment.
+
+If CMake reports missing `gtk4` or `gio-2.0` after switching from MINGW64,
+check that `Get-Command cmake, gcc, pkg-config` finds all three in
+`ucrt64\bin` and that the version check above prints both versions.
+Reset the cached compiler and package paths once (CMake 3.24+).
+
+```powershell
+cmake --fresh -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
+.\scripts\build_mingw.cmd
+```
+
+The script replaces the generated `target\` directory and creates
+`build\goat-ide-windows-x86_64.zip` with the same contents.
 
 [Project decisions (Russian)](docs/decisions.md) · [MIT license](LICENSE.txt)

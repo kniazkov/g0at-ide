@@ -63,14 +63,26 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-gtk4
-      - name: Build
-        shell: cmd
+      - name: Build the portable distribution
+        shell: pwsh
         env:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: |
-          set "PATH=%MSYS2_ROOT%\ucrt64\bin;%PATH%"
-          call scripts\build_mingw.cmd || exit /b 1
-          if not exist target\goat-ide.exe exit /b 1
+          $env:Path = "$env:MSYS2_ROOT\ucrt64\bin;$env:Path"
+          pkg-config --modversion gtk4 gio-2.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --fresh -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\scripts\build_mingw.cmd
+      - name: Run the extracted ZIP without MSYS2 on PATH
+        shell: pwsh
+        run: .\scripts\check_windows_portable.ps1
+      - name: Upload the tested ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: build/goat-ide-windows-x86_64.zip
+          archive: false
+          if-no-files-found: error
 
   macos:
     name: macOS
