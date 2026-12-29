@@ -94,7 +94,7 @@ jobs:
         uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2
         with:
           environment-name: goat-ide
-          create-args: --override-channels -c conda-forge gtk4 pkg-config zlib expat
+          create-args: --override-channels -c conda-forge gtk4 glib pkg-config zlib expat
       - name: Build
         shell: micromamba-shell {0}
         run: |
