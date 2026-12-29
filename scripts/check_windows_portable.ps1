@@ -9,7 +9,11 @@ $portable = Join-Path $work 'Goat IDE portable'
 $process = $null
 try {
     [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $portable)
+    $targetExe = Get-FileHash -LiteralPath (Join-Path $root 'target/goat-ide.exe')
+    $archiveExe = Get-FileHash -LiteralPath (Join-Path $portable 'goat-ide.exe')
+    if ($targetExe.Hash -ne $archiveExe.Hash) { throw 'ZIP and target executables differ' }
     foreach ($file in @('goat-ide.exe', 'LICENSE.txt', 'share/licenses/gtk4/COPYING',
+                        'share/licenses/runtime-packages.txt',
                         'share/icons/Adwaita/index.theme', 'share/icons/hicolor/index.theme',
                         'share/glib-2.0/schemas/gschemas.compiled')) {
         if (!(Test-Path -LiteralPath (Join-Path $portable $file) -PathType Leaf)) {

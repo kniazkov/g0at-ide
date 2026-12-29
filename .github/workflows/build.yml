@@ -85,12 +85,18 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: macOS
-    runs-on: macos-26
+    name: macOS (Intel)
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Install dependencies
-        run: brew install gtk4 pkgconf
+      - name: Install GTK for Intel macOS
+        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2
+        with:
+          environment-name: goat-ide
+          create-args: --override-channels -c conda-forge gtk4 pkg-config
       - name: Build
-        run: ./scripts/build.sh
+        shell: micromamba-shell {0}
+        run: |
+          export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$CONDA_PREFIX/share/pkgconfig"
+          ./scripts/build.sh

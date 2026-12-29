@@ -85,6 +85,12 @@ endif()
 string(STRIP "${packages}" packages)
 string(REPLACE "\n" ";" packages "${packages}")
 list(REMOVE_DUPLICATES packages)
+file(MAKE_DIRECTORY "${dest}/share/licenses")
+execute_process(COMMAND "${pacman}" -Q ${packages}
+                OUTPUT_FILE "${dest}/share/licenses/runtime-packages.txt" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Could not record MSYS2 runtime package versions")
+endif()
 execute_process(COMMAND "${pacman}" -Qql ${packages}
                 OUTPUT_VARIABLE files RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
