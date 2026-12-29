@@ -31,6 +31,9 @@ endforeach()
 
 # Resolve the complete import graph, including the plugins. Windows supplies
 # its own system libraries and API sets.
+if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+endif()
 set(CMAKE_GET_RUNTIME_DEPENDENCIES_TOOL objdump)
 set(CMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND "${bin}/objdump.exe")
 file(GET_RUNTIME_DEPENDENCIES
@@ -39,7 +42,7 @@ file(GET_RUNTIME_DEPENDENCIES
     DIRECTORIES "${bin}"
     RESOLVED_DEPENDENCIES_VAR dlls
     PRE_EXCLUDE_REGEXES "^(api|ext)-ms-"
-    POST_EXCLUDE_REGEXES "^[A-Za-z]:/[Ww][Ii][Nn][Dd][Oo][Ww][Ss]/"
+    POST_EXCLUDE_REGEXES [[^[A-Za-z]:[/\\][Ww][Ii][Nn][Dd][Oo][Ww][Ss][/\\].*]]
 )
 foreach(dll IN LISTS dlls)
     get_filename_component(directory "${dll}" DIRECTORY)
