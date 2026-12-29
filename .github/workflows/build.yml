@@ -16,6 +16,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Test the model before installing GTK
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          cmake -S . -B build/model -DGOAT_IDE_BUILD_UI=OFF -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build/model --parallel
+          ctest --test-dir build/model --output-on-failure --no-tests=error
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -23,7 +32,7 @@ jobs:
             xvfb xauth openbox wmctrl dbus-daemon
       - name: Check style and documentation
         run: |
-          clang-format-18 --dry-run --Werror src/main.c src/ui/*.c src/ui/*.h
+          git ls-files -z -- 'src/*.[ch]' 'test/*.[ch]' | xargs -0 clang-format-18 --dry-run --Werror
           doxygen docs/Doxyfile
       - name: Build
         run: ./scripts/build.sh
@@ -74,6 +83,14 @@ jobs:
           cmake --fresh -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .\scripts\build_mingw.cmd
+      - name: Test the model
+        shell: pwsh
+        working-directory: build
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $env:Path = "$env:MSYS2_ROOT\ucrt64\bin;$env:Path"
+          ctest -C Debug --output-on-failure --no-tests=error
       - name: Run the extracted ZIP without MSYS2 on PATH
         shell: pwsh
         run: .\scripts\check_windows_portable.ps1
@@ -100,3 +117,6 @@ jobs:
         run: |
           export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$CONDA_PREFIX/share/pkgconfig"
           ./scripts/build.sh
+      - name: Test the model
+        working-directory: build
+        run: ctest -C Debug --output-on-failure --no-tests=error
