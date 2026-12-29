@@ -24,6 +24,14 @@ if(BUILD_TESTING)
     add_executable(window_state_test test/src/window_state.c)
     target_link_libraries(window_state_test PRIVATE goat-ide-model)
     add_test(NAME model.window_state COMMAND window_state_test)
+
+    add_executable(version_fixture test/src/version_fixture.c)
+    add_test(NAME research.goat_version
+        COMMAND "${CMAKE_COMMAND}"
+            "-DFIXTURE=$<TARGET_FILE:version_fixture>"
+            "-DREPORT_DIR=${CMAKE_CURRENT_BINARY_DIR}/version-fixture"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/test/version/contract.cmake")
+    set_tests_properties(research.goat_version PROPERTIES TIMEOUT 30)
 endif()
 
 option(GOAT_IDE_BUILD_UI "Build the GTK application" ON)

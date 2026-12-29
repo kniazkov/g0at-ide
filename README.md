@@ -74,5 +74,26 @@ The `model.window_state` test starts one window in running mode and destroys
 it. The other window stays ready with no project. The test also checks mode
 transitions and creation of a fresh window state.
 
+## Check the interpreter version interface
+
+The [version study (Russian)](docs/goat-version.md) covers Goat revision
+[`4b0d68b`](https://github.com/kniazkov/g0at/tree/4b0d68b9a100cc2556453ee65b5f8e5cefa0db5f).
+It exits with code 1 for `goat --version`. The interpreter change is tracked
+in [Goat #1403](https://github.com/kniazkov/g0at/issues/1403).
+
+Run these independent experiments only on trusted binaries. The first runs
+all three pinned tools and passes when it reproduces the missing interface.
+The second runs only the specified interpreter and requires the proposed
+single-line reply `goat MAJOR.MINOR.PATCH`, exit code 0 and empty stderr.
+
+```sh
+cmake -DGOAT_BIN_DIR=/absolute/path/to/pinned/bin -DREPORT_DIR=build/baseline -P test/version/baseline.cmake
+cmake -DGOAT_EXECUTABLE=/absolute/path/to/goat -DREPORT_DIR=build/candidate -P test/version/probe.cmake
+```
+
+Each command records the process result, stdout and stderr separately.
+The timeout is five seconds. Regular CTest runs use a controlled fixture
+and require no Goat installation. The UI does not run these experiments.
+
 [Main window specification (Russian)](docs/main-window.md) ·
 [Project decisions (Russian)](docs/decisions.md) · [MIT license](LICENSE.txt)

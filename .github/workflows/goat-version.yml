@@ -1,0 +1,62 @@
+name: Goat version baseline
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/goat-version.yml
+      - test/version/baseline.cmake
+      - test/version/capture.cmake
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: Goat 4b0d68b (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: kniazkov/g0at
+          ref: 4b0d68b9a100cc2556453ee65b5f8e5cefa0db5f
+          path: build/goat-source
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        if: runner.os == 'Windows'
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-make
+      - name: Select UCRT64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          "$env:MSYS2_ROOT\ucrt64\bin" >> $env:GITHUB_PATH
+          "CMAKE_GENERATOR=MinGW Makefiles" >> $env:GITHUB_ENV
+      - name: Configure Goat
+        run: cmake -S build/goat-source -B build/goat -DCMAKE_BUILD_TYPE=Release
+      - name: Build the interpreter and both tools
+        run: cmake --build build/goat --parallel 4 --target goat goat-inspect goat-merge
+      - name: Reproduce the pinned CLI responses
+        run: cmake "-DGOAT_BIN_DIR=${{ github.workspace }}/build/goat" -P test/version/baseline.cmake
+      - name: Preserve exit status and both streams
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: goat-version-${{ matrix.os }}
+          path: build/goat-version/
+          if-no-files-found: error
