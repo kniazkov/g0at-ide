@@ -1,0 +1,33 @@
+# Copyright 2026 Ivan Kniazkov
+# Distributed under the MIT license. See LICENSE.txt.
+cmake_minimum_required(VERSION 3.16)
+include("${CMAKE_CURRENT_LIST_DIR}/capture.cmake")
+
+function(check name output expected_status expected_version)
+    set(ENV{GOAT_TEST_CASE} "${name}")
+    set(ENV{GOAT_TEST_STDOUT} "${output}")
+    probe_version("${name}" "${FIXTURE}")
+    if(NOT status STREQUAL "${expected_status}" OR NOT version STREQUAL "${expected_version}")
+        message(FATAL_ERROR "${name} returned '${status}' and '${version}'")
+    endif()
+endfunction()
+
+# These are synthetic inputs. They do not identify a released version of Goat.
+check(lf "goat 1.2.3\n" ok "1.2.3")
+check(crlf "goat 0.12.30\r\n" ok "0.12.30")
+check(empty "" invalid_output "")
+check(leading_zero "goat 01.2.3\n" invalid_output "")
+check(incomplete "goat 1.2.3" invalid_output "")
+check(extra_line "goat 1.2.3\nmore\n" invalid_output "")
+check(nul "goat 1.2.3\n" invalid_output "")
+check(inspect "goat-inspect 1 (module format v1)\n" invalid_output "")
+check(merge "goat-merge 1 (module format v1)\n" invalid_output "")
+check(failure "goat 1.2.3\n" nonzero_exit "")
+check(warning "goat 1.2.3\n" unexpected_stderr "")
+string(REPEAT "1" 119 digits)
+check(limit "goat ${digits}.2.3\n" invalid_output "")
+check(timeout "" timeout "")
+probe_version(missing "${FIXTURE}.missing")
+if(NOT status STREQUAL "process_error" OR NOT version STREQUAL "")
+    message(FATAL_ERROR "Missing executable returned '${status}' and '${version}'")
+endif()
