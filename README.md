@@ -78,12 +78,13 @@ transitions and creation of a fresh window state.
 
 The [version study (Russian)](docs/goat-version.md) covers Goat revision
 [`4b0d68b`](https://github.com/kniazkov/g0at/tree/4b0d68b9a100cc2556453ee65b5f8e5cefa0db5f).
-It exits with code 1 for `goat --version`. The interpreter change is tracked
-in [Goat #1403](https://github.com/kniazkov/g0at/issues/1403).
+It exits with code 1 for `goat --version`. [Goat #1405](https://github.com/kniazkov/g0at/pull/1405)
+added this query. The [later build](https://github.com/kniazkov/g0at/tree/7a213f997e43d88288340c86099ed066dc35b9db)
+reports `goat 0.0.1`.
 
 Run these independent experiments only on trusted binaries. The first runs
 all three pinned tools and passes when it reproduces the missing interface.
-The second runs only the specified interpreter and requires the proposed
+The second runs only the specified interpreter and requires the
 single-line reply `goat MAJOR.MINOR.PATCH`, exit code 0 and empty stderr.
 
 ```sh
@@ -94,6 +95,28 @@ cmake -DGOAT_EXECUTABLE=/absolute/path/to/goat -DREPORT_DIR=build/candidate -P t
 Each command records the process result, stdout and stderr separately.
 The timeout is five seconds. Regular CTest runs use a controlled fixture
 and require no Goat installation. The UI does not run these experiments.
+
+## Check the debugger interface
+
+The [debugger study (Russian)](docs/goat-debugger.md) uses the real interpreter
+and its bytecode decoder. Run this separate build from the IDE repository root
+with a trusted Goat checkout. Use a fresh build directory for each revision.
+
+```sh
+git clone https://github.com/kniazkov/g0at.git build/goat-source
+git -C build/goat-source checkout --detach 4b0d68b9a100cc2556453ee65b5f8e5cefa0db5f
+cmake -S test/debug -B build/debugger "-DGOAT_SOURCE_DIR=$PWD/build/goat-source" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/debugger --parallel 4 --target debug_locations
+cd build/debugger
+ctest -R '^research[.]goat_debugger$' --output-on-failure
+```
+
+In PowerShell, select UCRT64 as above and add `-G "MinGW Makefiles"` to
+the configure command. The experiment needs a C compiler and no GTK.
+It checks the output of `twice(21)`, the **rejection** of `--debug`, real
+diagnostics and the instruction positions for both optimization levels.
+See `build/debugger/report/` for the process results and both streams.
+Live debugging depends on [Goat #1411](https://github.com/kniazkov/g0at/issues/1411).
 
 [Main window specification (Russian)](docs/main-window.md) ·
 [Project decisions (Russian)](docs/decisions.md) · [MIT license](LICENSE.txt)

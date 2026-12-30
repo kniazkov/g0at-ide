@@ -37,7 +37,7 @@
 | `merge.*` | `goat-merge --version` | 0 | `goat-merge 1 (module format v1)` + LF | ∅ |
 | `russian.*` | `goat --version` при `ru` | 1 | ∅ | `Неизвестный параметр командной строки: '--version'` |
 
-[Отдельная проверка в GitHub Actions](../.github/workflows/goat-version.yml)
+[Отдельная проверка в GitHub Actions](../.github/workflows/goat-baseline.yml)
 собирает три программы из той же ревизии на Linux x86-64 и Windows UCRT64.
 Для каждой ОС сохраняются файлы отчёта. Проверка запускается вручную или
 в PR при изменении сценария воспроизведения, сбора данных или самого workflow.
