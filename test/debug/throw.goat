@@ -1,0 +1,5 @@
+const twice = func(x) {
+	/*я*/throw x;
+};
+const result = twice(21);
+println(result);

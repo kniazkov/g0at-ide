@@ -1,9 +1,10 @@
-name: Goat version baseline
+name: Goat CLI baseline
 
 on:
   pull_request:
     paths:
-      - .github/workflows/goat-version.yml
+      - .github/workflows/goat-baseline.yml
+      - test/debug/**
       - test/version/baseline.cmake
       - test/version/capture.cmake
   workflow_dispatch:
@@ -47,16 +48,27 @@ jobs:
         run: |
           "$env:MSYS2_ROOT\ucrt64\bin" >> $env:GITHUB_PATH
           "CMAKE_GENERATOR=MinGW Makefiles" >> $env:GITHUB_ENV
-      - name: Configure Goat
-        run: cmake -S build/goat-source -B build/goat -DCMAKE_BUILD_TYPE=Release
-      - name: Build the interpreter and both tools
-        run: cmake --build build/goat --parallel 4 --target goat goat-inspect goat-merge
+      - name: Configure the studies with the same Goat checkout
+        run: >-
+          cmake -S test/debug -B build/goat -DCMAKE_BUILD_TYPE=Release
+          "-DGOAT_SOURCE_DIR=${{ github.workspace }}/build/goat-source"
+      - name: Build the interpreter, its tools and the location reader
+        run: cmake --build build/goat --parallel 4 --target goat goat-inspect goat-merge debug_locations
       - name: Reproduce the pinned CLI responses
         run: cmake "-DGOAT_BIN_DIR=${{ github.workspace }}/build/goat" -P test/version/baseline.cmake
+      - name: Check the real VM, rejected debugger requests and source positions
+        run: ctest --test-dir build/goat -R '^research[.]goat_debugger$' --output-on-failure --no-tests=error
       - name: Preserve exit status and both streams
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: goat-version-${{ matrix.os }}
           path: build/goat-version/
+          if-no-files-found: error
+      - name: Preserve the debugger study including both location tables
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: goat-debugger-${{ matrix.os }}
+          path: build/goat/report/
           if-no-files-found: error
